@@ -1,0 +1,246 @@
+# job-fit — Design
+
+**Date:** 2026-08-18
+**Status:** Approved for planning
+
+## Context
+
+This began as a one-off: extract every open Anthropic requisition and rate how
+likely the candidate is to land each one. That run worked — 461 reqs pulled from
+Greenhouse, collapsed to 429 title families, 351 gated mechanically, 14 scored by
+judgment, rendered to a markdown report and a published artifact.
+
+Two things about that run are worth keeping. The pipeline generalizes to any
+company on a hosted board, and the scoring method — mechanical gates first, then
+weighted judgment, with a required "path" for every near miss — produced output
+that was useful precisely because it refused to flatter.
+
+It also serves a second purpose. The report's own third recommendation was to
+build a public Claude Code portfolio, because daily fluency with subagents, hooks
+and MCP servers is currently invisible to anyone who hasn't watched the candidate work.
+This project is that artifact. That shapes the requirements: a stranger must be
+able to clone it, read the README, and get a result without asking questions.
+
+**Two audiences, one repo.** The tool is public. The data is private.
+
+## Goals
+
+- Extract all open roles from any Greenhouse, Lever, or Ashby board
+- Screen mechanically, score by judgment, render a report and a shareable artifact
+- Be safe to make public by construction, never by remembering to scrub
+- Be usable by a stranger with Claude Code and no context on this project
+
+## Non-goals
+
+- Resume rewriting, cover letters, or submitting applications
+- A hosted service, a web UI, or a database
+- Scoring without Claude Code (a standalone API-key CLI is a possible later
+  addition; the seam below makes it cheap, but it is not being built now)
+- Configurable rubric weights
+
+## Architecture
+
+The system has a hard seam between deterministic work and judgment work. Code
+cannot read a job description and tell you a self-taught candidate's odds against
+it. A model cannot be trusted to produce byte-identical CSV parsing on every run.
+So the two halves are separated and joined by a file.
+
+```
+board API → raw.json → jobs.csv + families.json → gates → survivors.json
+                                                              ↓
+                                                      [ MODEL SCORES ]
+                                                              ↓
+                                          scores.json → report.md + artifact.html
+```
+
+`scores.json` is the contract. Everything upstream and downstream of the model is
+plain Python with no LLM dependency. This buys three things: reports re-render for
+free, gates and families are unit-testable offline, and the scoring engine can be
+swapped later without touching anything else.
+
+### Modules
+
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `jobfit/boards/greenhouse.py`, `lever.py`, `ashby.py` | Fetch a board, emit normalized `Job` records | network |
+| `jobfit/boards/base.py` | The `Job` dataclass and the adapter protocol | nothing |
+| `jobfit/normalize.py` | HTML→text, `Job` records → CSV rows | nothing |
+| `jobfit/families.py` | Collapse requisitions into title families | nothing |
+| `jobfit/gates.py` | Mechanical screening rules → `GateResult(passed, reasons)` | nothing |
+| `jobfit/render/report.py` | scores + families → markdown | nothing |
+| `jobfit/render/artifact.py` | scores + families → self-contained HTML | nothing |
+| `jobfit/cli.py` | `jobfit fetch \| gate \| render` | all of the above |
+| `skill/SKILL.md` | Orchestration, the scoring prompt, the rubric | the CLI |
+
+Each module answers the three questions cleanly: what it does, how you call it,
+what it depends on. Nothing below `cli.py` imports anything above it.
+
+### Board adapters
+
+Each adapter maps one provider's API onto the shared `Job` record:
+
+```
+Job: id, title, department, locations[], url, posted, updated, description_text
+```
+
+Known endpoints:
+- Greenhouse — `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`
+  (verified working; returns full descriptions in one call)
+- Lever — `api.lever.co/v0/postings/{slug}?mode=json`
+- Ashby — `api.ashbyhq.com/posting-api/job-board/{slug}`
+
+Descriptions arrive as HTML and are stripped to text by a shared helper, reusing
+the `strip_html` logic already proven in the Anthropic run (list items become
+`- ` lines, block tags become newlines, entities unescaped, NFKC normalized).
+
+Adding a provider means writing one adapter and one fixture. No other module
+changes.
+
+### Gates
+
+Mechanical, judgment-free, each recording *which* rule fired — the reason is the
+actionable part, not the exclusion:
+
+- seniority token in title (senior, staff, principal, lead, manager, director,
+  head of, VP, chief, architect, roman numerals)
+- minimum stated years ≥ threshold (default 3)
+- security clearance mentioned
+- doctorate mentioned
+- no location in the user's eligible regions (from `--regions`, default `US`;
+  matched against the normalized location string, not a geocoder)
+
+Gate rules live in `gates.py` as data, not scattered regex. They are the one thing
+users will legitimately want to adjust — a senior candidate wants the seniority
+gate inverted — so the constants are exported and documented even though there is
+no config file.
+
+**Known limitation, carried forward from the Anthropic run:** the year regex reads
+the *smallest* number it finds, so "1-2 years of private sector experience" inside
+a listing wanting "5-8 years in insider risk" passes the gate. Roles that state no
+year count at all also pass regardless of true seniority — 35 research roles did
+exactly that. Both are caught by the model in the re-gate step, which is why that
+step is mandatory rather than optional, and why gate output is named
+`survivors.json` rather than `matches.json`.
+
+### The scoring contract
+
+`scores.json`:
+
+```json
+{
+  "profile": "profiles/example.md",
+  "board": "anthropic",
+  "fetched": "2026-08-18",
+  "rubric_version": 1,
+  "scores": [
+    {
+      "family": "Technical Specialist, Claude Code",
+      "regate": null,
+      "dimensions": {"hard_requirements": 30, "skill_overlap": 55,
+                     "credential_gap": 25, "logistics": 85},
+      "why": "…",
+      "path": "…"
+    }
+  ]
+}
+```
+
+Weights are fixed at hard requirements 40%, skill overlap 30%, credential gap 20%,
+logistics 10%. Bands: Worth applying now 60+, Reach 35–59, Long shot 15–34, Not
+viable now below 15 or gated. `regate` is non-null when the model rejects a family
+the mechanical pass let through, and carries the reason.
+
+Two invariants the renderer enforces, failing loudly rather than rendering a
+degraded report:
+
+1. Every family scoring under 60 has a non-empty `path`.
+2. Every `why` is non-empty.
+
+The first exists because a score without a path is the failure mode this whole
+tool was built to avoid.
+
+### Repository layout
+
+```
+job-fit/
+  jobfit/                  package (above)
+  skill/SKILL.md           the Claude Code skill
+  profiles/
+    example.md             tracked — a fictional profile
+    .gitignore             ignores everything except example.md
+  runs/                    gitignored entirely
+  tests/
+    fixtures/              recorded board responses
+  .githooks/pre-commit     blocks profile/run data
+  README.md
+```
+
+### Privacy, by construction
+
+The repo is public; the profile contains a home address, phone number, and two
+email addresses. Three layers, because remembering to scrub is not a layer:
+
+1. `profiles/.gitignore` — ignore-by-default, `!example.md` the sole exception
+2. `runs/` gitignored entirely
+3. `.githooks/pre-commit` rejects any staged path under `profiles/` or `runs/`
+   that is not `profiles/example.md`, with a message explaining why
+
+The hook ships in-repo and is enabled by `git config core.hooksPath .githooks`.
+It is short and readable on purpose — it must be reviewable before it is trusted.
+
+The repo starts **private**. Publishing is a separate, deliberate step taken only
+after a full `git log -p` review confirms no personal data ever landed in history.
+
+### Honesty about what this is
+
+The README states near the top, and the CLI prints on first run: these scores are
+one language model's reading of a job description against a self-reported profile.
+They are not a hiring signal, they carry the model's biases, and they should not be
+used to talk anyone out of applying for something they want. This is prominent
+rather than a footer because a tool that outputs a confident number about a
+person's prospects will be believed more than it has earned.
+
+## Error handling
+
+- Unknown board slug → 404 caught, message naming where the slug appears in a
+  careers URL for that provider
+- Empty `jobs` array → warn and exit non-zero rather than render an empty report
+- Network timeout → three retries with backoff, then a clear failure
+- Malformed `scores.json` → validate against the schema and report the offending
+  family by name, never a raw traceback
+- Fetched req count not matching written CSV row count → hard failure; silent
+  truncation is the easiest error to miss and the costliest to trust
+
+## Testing
+
+- `families.py`, `gates.py` — pure functions, unit tests over a checked-in fixture
+  board covering the known-limitation cases above by name
+- Board adapters — recorded fixtures, no live network in the suite
+- Renderers — snapshot tests against a fixture `scores.json`
+- Invariant tests — a sub-60 family with an empty `path` must fail the build
+- CSV row-count assertion — tested against a deliberately truncated fixture
+
+Scoring *quality* is not unit-testable. The README says so rather than implying
+coverage that does not exist.
+
+## Caching
+
+Raw board JSON caches by `{slug}-{date}.json` so re-runs and re-renders skip the
+fetch. Scores are **not** cached — every run re-scores. Invalidating on "did this
+requisition meaningfully change" is a subtle source of stale-but-plausible output,
+and the cost of re-scoring is tolerable until it demonstrably is not.
+
+## Migration from the existing run
+
+The Anthropic run's working scripts (`to_csv.py`, `gate.py`, `build_report.py`,
+`build_artifact.py`) become the seed for `normalize`, `gates`, and `render`. They
+are proven against a real 461-req board; the port is mostly extracting hardcoded
+Greenhouse assumptions into the adapter and lifting the artifact's design tokens
+into a template. `C:\dev\anthropic-job-fit` stays as-is — a completed run, not a
+thing to migrate.
+
+## Open question, deferred deliberately
+
+Whether to add a standalone API-key CLI so non-Claude-Code users can score. The
+seam makes it cheap to add later. Building it now would mean key handling, cost
+estimation, rate limits and prompt versioning before the tool has a single user.
