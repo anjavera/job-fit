@@ -9,6 +9,22 @@ each one — with a concrete next step for every role you do not yet match.
 > applying for something you want. Scoring quality is not covered by the test
 > suite and cannot be.
 
+## What this repo installs on your machine
+
+Cloning this repo puts two things in place that act on your machine, neither
+enabled or run without you noticing them:
+
+- `.githooks/pre-commit` — you enable it yourself with
+  `git config core.hooksPath .githooks`. Until you run that command it does
+  nothing. Once enabled, it blocks commits of anything under `profiles/` or
+  `runs/` except `profiles/example.md`.
+- `.claude/skills/job-fit/SKILL.md` — a Claude Code skill that becomes
+  visible to your agent as soon as you open the repo in Claude Code, no
+  extra step required.
+
+Both files are deliberately short and readable. Read them before running
+either.
+
 ## Requirements
 
 Python 3.11+. The core package uses the standard library only. `pypdf` is an
