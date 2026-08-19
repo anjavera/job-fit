@@ -27,3 +27,23 @@ def test_blank_lines_collapse():
 
 def test_escaped_tags_stay_literal_text():
     assert strip_html("<p>&lt;b&gt;bold&lt;/b&gt;</p>") == "<b>bold</b>"
+
+
+from jobfit.normalize import _eligible
+
+
+def test_eligible_matches_bare_region_token():
+    assert _eligible(["Remote - US"], ["US"]) is True
+
+
+def test_eligible_still_matches_via_region_hint():
+    assert _eligible(["San Francisco, CA"], ["US"]) is True
+
+
+def test_eligible_falls_back_to_region_token_with_no_hints():
+    assert _eligible(["Tokyo, Japan"], ["Japan"]) is True
+
+
+def test_eligible_case_sensitivity_guards_against_future_lower():
+    assert _eligible(["Austin, TX"], ["US"]) is True
+    assert _eligible(["Australia"], ["US"]) is False

@@ -33,6 +33,12 @@ def strip_html(raw: str | None) -> str:
 CSV_FIELDS = ["id", "title", "department", "locations", "region_eligible",
               "posted", "updated", "url", "description"]
 
+# The region token itself (e.g. "US") is always matched in addition to any
+# hints listed below for it -- a board that spells the country name instead
+# of a state ("Remote - US") must still match --regions US. Matching is
+# deliberately case-sensitive: two-letter tokens like "US" and "UK" would
+# otherwise collide with ordinary lowercase words (Australia, Austin,
+# Belarus, Houston, Prussia, Russia, Jerusalem all contain "us").
 _REGION_HINTS = {
     "US": ("CA", "NY", "WA", "DC", "TX", "MA", "United States", "USA", "Remote-Friendly"),
     "UK": ("UK", "United Kingdom", "London"),
@@ -41,7 +47,7 @@ _REGION_HINTS = {
 
 
 def _eligible(locations: list[str], regions: list[str]) -> bool:
-    hints = tuple(h for r in regions for h in _REGION_HINTS.get(r, (r,)))
+    hints = tuple(h for r in regions for h in (r, *_REGION_HINTS.get(r, ())))
     return any(h in loc for loc in locations for h in hints)
 
 
