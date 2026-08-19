@@ -1,0 +1,19 @@
+{
+  "meta": {"total": 2},
+  "jobs": [
+    {"id": 1, "title": "Support Engineer",
+     "departments": [{"name": "Support"}],
+     "location": {"name": "San Francisco, CA | New York City, NY"},
+     "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/1",
+     "first_published": "2026-01-05T00:00:00Z",
+     "updated_at": "2026-02-01T00:00:00Z",
+     "content": "<p>Help users. 5+ years experience.</p>"},
+    {"id": 2, "title": "Senior Data Scientist",
+     "departments": [],
+     "location": {"name": "London, UK"},
+     "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/2",
+     "first_published": "2026-01-06T00:00:00Z",
+     "updated_at": "2026-02-02T00:00:00Z",
+     "content": "<p>Model things.</p>"}
+  ]
+}
