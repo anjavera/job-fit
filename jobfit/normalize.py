@@ -1,7 +1,11 @@
 """Turn provider HTML into plain text, and Job records into CSV rows."""
+import csv
 import html
 import re
 import unicodedata
+from pathlib import Path
+
+from .boards.base import Job
 
 _DROP = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.S | re.I)
 _LI = re.compile(r"<li[^>]*>", re.I)
@@ -24,3 +28,49 @@ def strip_html(raw: str | None) -> str:
     text = _SPACES.sub(" ", text)
     text = _BLANKS.sub("\n", text)
     return "\n".join(line.strip() for line in text.split("\n")).strip()
+
+
+CSV_FIELDS = ["id", "title", "department", "locations", "region_eligible",
+              "posted", "updated", "url", "description"]
+
+_REGION_HINTS = {
+    "US": ("CA", "NY", "WA", "DC", "TX", "MA", "United States", "USA", "Remote-Friendly"),
+    "UK": ("UK", "United Kingdom", "London"),
+    "EU": ("Germany", "France", "Ireland", "IE", "Netherlands", "Spain"),
+}
+
+
+def _eligible(locations: list[str], regions: list[str]) -> bool:
+    hints = tuple(h for r in regions for h in _REGION_HINTS.get(r, (r,)))
+    return any(h in loc for loc in locations for h in hints)
+
+
+def to_rows(jobs: list[Job], regions: list[str]) -> list[dict]:
+    """Flatten Job records into CSV-ready dicts."""
+    return [{
+        "id": j.id,
+        "title": j.title,
+        "department": j.department,
+        "locations": " | ".join(j.locations),
+        "region_eligible": "yes" if _eligible(j.locations, regions) else "no",
+        "posted": j.posted,
+        "updated": j.updated,
+        "url": j.url,
+        "description": strip_html(j.description_html),
+    } for j in jobs]
+
+
+def write_csv(rows: list[dict], path, expected: int) -> int:
+    """Write rows, refusing to write a count that disagrees with the source."""
+    if len(rows) != expected:
+        raise ValueError(
+            f"row count mismatch: built {len(rows)} rows from {expected} source "
+            "requisitions. Refusing to write a silently truncated CSV."
+        )
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
