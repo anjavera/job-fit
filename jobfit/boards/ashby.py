@@ -21,11 +21,16 @@ class Ashby:
     @staticmethod
     def _to_job(j: dict) -> Job:
         loc = j.get("location") or ""
+        locations = [loc] if loc else []
+        for extra in (j.get("secondaryLocations") or []):
+            extra_loc = (extra or {}).get("location") or ""
+            if extra_loc:
+                locations.append(extra_loc)
         return Job(
             id=str(j["id"]),
             title=j.get("title", ""),
             department=j.get("department", ""),
-            locations=[loc] if loc else [],
+            locations=locations,
             url=j.get("jobUrl", ""),
             posted=(j.get("publishedAt") or "")[:10],
             updated=(j.get("publishedAt") or "")[:10],

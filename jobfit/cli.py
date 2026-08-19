@@ -57,7 +57,7 @@ def _gate(args) -> int:
     (out / "survivors.json").write_text(json.dumps(survivors, indent=1), encoding="utf-8")
     (out / "gated.json").write_text(json.dumps(gated, indent=1), encoding="utf-8")
     print(f"{len(families)} families: {len(survivors)} survived, {len(gated)} gated")
-    print("survivors are 'not obviously closed', not 'a fit' — score them next")
+    print("survivors are 'not obviously closed', not 'a fit' - score them next")
     return 0
 
 

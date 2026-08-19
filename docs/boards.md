@@ -7,8 +7,8 @@ and hands you a half-empty report you trust.
 | Provider | Status | Endpoint | Notes |
 |---|---|---|---|
 | Greenhouse | supported | `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true` | Full descriptions in one call. Slug is the path in `job-boards.greenhouse.io/<slug>`. |
-| Lever | supported | `api.lever.co/v0/postings/{slug}?mode=json` | Returns a bare array. One location per posting. |
-| Ashby | supported | `api.ashbyhq.com/posting-api/job-board/{slug}` | Slug is the path in `jobs.ashbyhq.com/<slug>`. |
+| Lever | supported | `api.lever.co/v0/postings/{slug}?mode=json` | Returns a bare array. Uses `categories.allLocations` when a posting lists more than one location, falling back to the single `categories.location`. |
+| Ashby | supported | `api.ashbyhq.com/posting-api/job-board/{slug}` | Slug is the path in `jobs.ashbyhq.com/<slug>`. `location` plus each `secondaryLocations[i].location` become separate entries. |
 | LinkedIn | unsupported | — | No public postings API. Scraping is against terms of service. |
 | Indeed | unsupported directly | — | Use the Indeed MCP server if you have it available. |
 | Custom career pages | unsupported | — | Export the listings yourself and supply a CSV matching `jobfit/normalize.py:CSV_FIELDS`. |

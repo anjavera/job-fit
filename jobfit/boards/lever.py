@@ -28,12 +28,17 @@ class Lever:
         if created:
             posted = _dt.datetime.fromtimestamp(
                 created / 1000, _dt.timezone.utc).date().isoformat()
-        loc = cats.get("location") or ""
+        all_locs = cats.get("allLocations")
+        if isinstance(all_locs, list) and all_locs:
+            locations = [l for l in all_locs if l]
+        else:
+            loc = cats.get("location") or ""
+            locations = [loc] if loc else []
         return Job(
             id=str(p["id"]),
             title=p.get("text", ""),
             department=cats.get("team", ""),
-            locations=[loc] if loc else [],
+            locations=locations,
             url=p.get("hostedUrl", ""),
             posted=posted,
             updated=posted,
