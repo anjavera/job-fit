@@ -1,0 +1,7 @@
+{"jobs": [
+  {"id": "j1", "title": "Support Engineer", "department": "Support",
+   "location": "San Francisco, CA",
+   "jobUrl": "https://jobs.ashbyhq.com/acme/j1",
+   "publishedAt": "2026-01-05T00:00:00Z",
+   "descriptionHtml": "<p>Help users.</p>"}
+]}

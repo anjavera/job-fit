@@ -4,8 +4,10 @@ import json
 import sys
 from pathlib import Path
 
+from .boards.ashby import Ashby
 from .boards.base import BoardError
 from .boards.greenhouse import Greenhouse
+from .boards.lever import Lever
 from .families import normalize_title
 from .gates import evaluate
 from .normalize import to_rows, write_csv
@@ -13,8 +15,7 @@ from .render.artifact import render_artifact
 from .render.report import DISCLAIMER, MIN_BAND_CHOICES, render_report
 from .scoring import ScoreError
 
-# Lever and Ashby register here in Task 13.
-ADAPTERS = {"greenhouse": Greenhouse}
+ADAPTERS = {"greenhouse": Greenhouse, "lever": Lever, "ashby": Ashby}
 
 
 def _fetch(args) -> int:

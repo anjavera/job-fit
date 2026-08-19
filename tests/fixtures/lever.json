@@ -1,0 +1,7 @@
+[
+  {"id": "abc-1", "text": "Support Engineer",
+   "categories": {"team": "Support", "location": "San Francisco, CA"},
+   "hostedUrl": "https://jobs.lever.co/acme/abc-1",
+   "createdAt": 1767571200000,
+   "description": "<p>Help users.</p>", "lists": []}
+]
