@@ -2,6 +2,7 @@
 import html
 
 from ..scoring import band, validate, weighted
+from . import hidden_note, reason_counts
 from .report import BAND_FLOORS, DISCLAIMER, MIN_BAND_CHOICES
 
 _KEY = {"Worth applying now": "now", "Reach": "reach",
@@ -28,15 +29,12 @@ def _screened_html(gated: list[dict] | None, e) -> str:
     """
     if gated is None:
         return ""
-    counts: dict[str, int] = {}
-    for record in gated:
-        for reason in record.get("reasons", ()):
-            counts[reason] = counts.get(reason, 0) + 1
+    counts = reason_counts(gated)
     table = ""
     if counts:
         body = "".join(
             f"<tr><td><code>{e(reason)}</code></td><td>{n}</td></tr>"
-            for reason, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+            for reason, n in counts)
         table = ("<table><thead><tr><th>Reason</th><th>Families</th></tr></thead>"
                  f"<tbody>{body}</tbody></table>")
     return (
@@ -62,9 +60,19 @@ def render_artifact(doc: dict, min_band: str = "none",
                   key=lambda r: -r["score"])
     shown = [r for r in rows if r["score"] >= floor]
 
+    # The artifact is the surface that gets shared, so it has to disclose
+    # everything the report does: that --min-band withheld families, and
+    # why a family the model rejected was rejected.
+    note = hidden_note(len(shown), len(rows), min_band, flag=str)
+    withheld = f'<p class="withheld">{e(note)}</p>' if note else ""
+
     cards = []
     for r in shown:
         k = _KEY[band(r["score"])]
+        regate = ""
+        if (r.get("regate") or "").strip():
+            regate = (f'<div class="regate"><span class="lbl">Re-gated</span>'
+                      f'<p>{e(r["regate"])}</p></div>')
         path = ""
         if (r.get("path") or "").strip():
             path = (f'<div class="path"><span class="lbl">Path</span>'
@@ -76,7 +84,7 @@ def render_artifact(doc: dict, min_band: str = "none",
             f'<span class="track"><span class="fill f-{k}" style="width:{r["score"]}%"></span>'
             f'<span class="tick"></span></span>'
             f'<span class="bandname b-{k}">{band(r["score"])}</span></div>'
-            f'<p class="why">{e(r["why"])}</p>{path}</article>')
+            f'<p class="why">{e(r["why"])}</p>{regate}{path}</article>')
 
     return f"""<title>{e(doc['board'])} board fit</title>
 <style>
@@ -111,10 +119,13 @@ h1{{font-family:ui-sans-serif,system-ui,sans-serif;font-weight:680;
 .b-now{{color:var(--now)}} .b-reach{{color:var(--reach)}}
 .b-long{{color:var(--long)}} .b-no{{color:var(--no)}}
 .why{{margin:0 0 .9rem}}
-.path{{background:var(--sunk);border-left:2px solid var(--accent);padding:.85rem 1rem}}
-.path .lbl{{display:block;font:500 .68rem/1 ui-monospace,Consolas,monospace;
+.withheld{{color:var(--muted);font-size:.92rem;margin:0 0 1.5rem}}
+.path,.regate{{background:var(--sunk);border-left:2px solid var(--accent);
+ padding:.85rem 1rem}}
+.regate{{border-left-color:var(--no);margin:0 0 .9rem}}
+.path .lbl,.regate .lbl{{display:block;font:500 .68rem/1 ui-monospace,Consolas,monospace;
  letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin:0 0 .35rem}}
-.path p{{margin:0;font-size:.96rem}}
+.path p,.regate p{{margin:0;font-size:.96rem}}
 .screened{{margin:2.5rem 0 0;padding:1.5rem 1.6rem;background:var(--sunk);
  border:1px solid var(--line)}}
 .screened h2{{font-family:ui-sans-serif,system-ui,sans-serif;font-weight:620;
@@ -134,6 +145,7 @@ h1{{font-family:ui-sans-serif,system-ui,sans-serif;font-weight:680;
 <h1>{e(doc['board'])} board, honestly rated</h1>
 <p class="sub">Scored against {e(doc['profile'])} &middot; fetched {e(doc['fetched'])}</p>
 <div class="disclaimer">{e(DISCLAIMER)}</div>
+{withheld}
 {''.join(cards)}
 {_screened_html(gated, e)}
 </div>

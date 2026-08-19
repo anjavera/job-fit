@@ -4,6 +4,7 @@ Filtering is a render concern only: scores.json always holds every family,
 so changing --min-band is a re-render, never a re-score.
 """
 from ..scoring import band, validate, weighted
+from . import hidden_note, reason_counts
 
 MIN_BAND_CHOICES = ("none", "long-shot", "reach", "worth-applying")
 BAND_FLOORS = {"none": 0, "long-shot": 15, "reach": 35, "worth-applying": 60}
@@ -30,15 +31,14 @@ def render_report(doc: dict, min_band: str = "none",
         key=lambda e: -e["score"],
     )
     shown = [r for r in rows if r["score"] >= floor]
-    hidden = len(rows) - len(shown)
 
     out = [f"# {doc['board']} — Fit Report", ""]
     out += [f"Board `{doc['board']}` fetched {doc['fetched']}, scored against "
             f"`{doc['profile']}`.", "", f"> {DISCLAIMER}", ""]
 
-    if hidden:
-        out += [f"Showing {len(shown)} of {len(rows)} scored families "
-                f"(`--min-band {min_band}` hides {hidden}).", ""]
+    note = hidden_note(len(shown), len(rows), min_band)
+    if note:
+        out += [note, ""]
 
     out += ["| Score | Band | Role |", "|---:|---|---|"]
     out += [f"| {r['score']} | {band(r['score'])} | {r['family']} |" for r in shown]
@@ -67,18 +67,14 @@ def _screened_out(gated: list[dict] | None) -> list[str]:
     """
     if gated is None:
         return []
-    counts: dict[str, int] = {}
-    for record in gated:
-        for reason in record.get("reasons", ()):
-            counts[reason] = counts.get(reason, 0) + 1
+    counts = reason_counts(gated)
     out = ["## What was screened out", "",
            f"{len(gated)} role families were removed by the mechanical gate "
            "before scoring. They are listed with their reasons in "
            "`gated.json`.", ""]
     if counts:
         out += ["| Reason | Families |", "|---|---:|"]
-        out += [f"| `{reason}` | {n} |" for reason, n in
-                sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        out += [f"| `{reason}` | {n} |" for reason, n in counts]
         out.append("")
     out += ["The gate is blunt on purpose. `seniority-in-title` matches `lead` "
             "and `partner`, which read as junior in a few titles. If a role you "

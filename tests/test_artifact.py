@@ -46,11 +46,43 @@ def test_body_paints_its_own_background():
     assert re.search(r"body \{[^}]*background:\s*var\(--bg\)", css)
 
 
-def test_min_band_filters():
+def test_min_band_filters_and_discloses_what_it_hid():
+    """Absence alone is not the contract -- the artifact must say it hid one.
+
+    The artifact is the surface that gets shared, so a recipient who cannot
+    see that families were withheld has been handed a partial answer that
+    reads like a complete one.
+    """
     doc = _doc()
     doc["scores"][0]["dimensions"] = {"hard_requirements": 5, "skill_overlap": 5,
                                       "credential_gap": 5, "logistics": 5}
-    assert "Reach Role" not in render_artifact(doc, min_band="reach")
+    out = render_artifact(doc, min_band="reach")
+    assert "Reach Role" not in out
+    assert "Showing 0 of 1 scored families" in out
+    assert "--min-band reach" in out
+    assert "hides 1" in out
+
+
+def test_no_hidden_note_when_nothing_is_hidden():
+    assert "Showing" not in render_artifact(_doc())
+
+
+def test_artifact_renders_the_regate_reason():
+    doc = _doc()
+    doc["scores"][0]["regate"] = "frontier-depth: needs published research"
+    out = render_artifact(doc)
+    assert "Re-gated" in out
+    assert "frontier-depth: needs published research" in out
+
+
+def test_artifact_omits_the_regate_block_when_regate_is_null():
+    assert "Re-gated" not in render_artifact(_doc())
+
+
+def test_artifact_escapes_the_regate_reason():
+    doc = _doc()
+    doc["scores"][0]["regate"] = "<b>no</b>"
+    assert "<b>no</b>" not in render_artifact(doc)
 
 
 GATED_A = [
@@ -80,3 +112,19 @@ def test_artifact_footer_orders_reasons_by_count_descending():
 def test_artifact_empty_gated_list_still_renders_the_footer():
     out = render_artifact(_doc(), gated=[])
     assert "What was screened out" in out and "0 role families" in out
+
+
+def test_artifact_and_report_disclose_the_same_reason_counts():
+    """One helper feeds both, so the two surfaces cannot disagree."""
+    from jobfit.render.report import render_report
+    art = render_artifact(_doc(), gated=GATED_A)
+    rep = render_report(_doc(), gated=GATED_A)
+    for reason, n in [("seniority-in-title", 2), ("clearance-required", 1),
+                      ("8+yrs-experience", 1)]:
+        assert f"<code>{reason}</code></td><td>{n}</td>" in art
+        assert f"| `{reason}` | {n} |" in rep
+
+
+def test_reason_counts_is_empty_for_records_without_reasons():
+    from jobfit.render import reason_counts
+    assert reason_counts([{"family": "X"}]) == []

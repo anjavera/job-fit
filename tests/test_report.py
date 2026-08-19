@@ -82,3 +82,16 @@ def test_empty_gated_list_still_renders_the_footer():
     differs from None, which means the caller had no gate data at all."""
     out = render_report(_doc(), gated=[])
     assert "What was screened out" in out and "0 role families" in out
+
+
+def test_report_discloses_what_min_band_hid():
+    out = render_report(_doc(), min_band="reach")
+    assert "Showing 1 of 2 scored families" in out
+    assert "`--min-band reach` hides 1" in out
+
+
+def test_report_renders_the_regate_reason():
+    doc = _doc()
+    doc["scores"][0]["regate"] = "frontier-depth: needs published research"
+    out = render_report(doc)
+    assert "**Re-gated:** frontier-depth: needs published research" in out
