@@ -1,13 +1,9 @@
-# job-fit
+# Job Fit
 
-Extract every open role from a hosted job board and score how well you match
-each one — with a concrete next step for every role you do not yet match.
+Extract ***every*** open role from a hosted job board and score how well you match
+each one — with a concrete next step for every role you do not yet match. 
 
-> **About these scores.** They are one language model's reading of a job
-> description against a self-reported profile. They are not a hiring signal,
-> they carry the model's biases, and they should not be used to talk you out of
-> applying for something you want. Scoring quality is not covered by the test
-> suite and cannot be.
+> **About these scores.** They are one language model's reading of a job so take these scores with a grain of salt. If the job you want isn't listed ask your LLM for their reasoning, if you're lacking in certain areas it's also good to ask for a path towards qualifying for the job not listed. Remember every LLM's disclaimer : double check their responses! Especially when you feel that it is inaccurate.      
 
 ## What this repo installs on your machine
 
