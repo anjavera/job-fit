@@ -1,0 +1,13 @@
+[
+  {"id": "abc-1", "text": "Support Engineer",
+   "categories": {"team": "Support", "location": "San Francisco, CA"},
+   "hostedUrl": "https://jobs.lever.co/acme/abc-1",
+   "createdAt": 1767571200000,
+   "description": "<p>Help users.</p>", "lists": []},
+  {"id": "abc-2", "text": "Engineering Manager - EU",
+   "categories": {"team": "Engineering", "location": "Remote - European Union",
+                   "allLocations": ["Spain", "Italy", "Germany"]},
+   "hostedUrl": "https://jobs.lever.co/acme/abc-2",
+   "createdAt": 1767571200000,
+   "description": "<p>Manage engineers.</p>", "lists": []}
+]

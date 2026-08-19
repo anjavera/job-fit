@@ -1,0 +1,17 @@
+{"jobs": [
+  {"id": "j1", "title": "Support Engineer", "department": "Support",
+   "location": "San Francisco, CA",
+   "jobUrl": "https://jobs.ashbyhq.com/acme/j1",
+   "publishedAt": "2026-01-05T00:00:00Z",
+   "descriptionHtml": "<p>Help users.</p>"},
+  {"id": "j2", "title": "Engineering Manager - EU", "department": "Engineering",
+   "location": "Remote - European Union",
+   "secondaryLocations": [
+     {"location": "Spain", "address": {"addressCountry": "ES"}},
+     {"location": "Italy", "address": {"addressCountry": "IT"}},
+     {"location": "Germany", "address": {"addressCountry": "DE"}}
+   ],
+   "jobUrl": "https://jobs.ashbyhq.com/acme/j2",
+   "publishedAt": "2026-01-06T00:00:00Z",
+   "descriptionHtml": "<p>Manage engineers.</p>"}
+]}

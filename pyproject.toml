@@ -1,0 +1,23 @@
+[project]
+name = "job-fit"
+version = "0.1.0"
+description = "Extract any hosted job board and score role fit against a documented profile"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+profile = ["pypdf>=6.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+jobfit = "jobfit.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["jobfit*"]

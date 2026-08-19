@@ -1,0 +1,16 @@
+#!/bin/sh
+# Blocks personal data from ever entering history.
+# Enable with: git config core.hooksPath .githooks
+blocked=$(git diff --cached --name-only |
+          grep -E '^(profiles/|runs/)' |
+          grep -v '^profiles/example\.md$' |
+          grep -v '^profiles/\.gitignore$')
+
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refusing to commit personal data."
+  echo "$blocked" | sed 's/^/  /'
+  echo ""
+  echo "profiles/ and runs/ hold your real profile and generated reports."
+  echo "Only profiles/example.md and profiles/.gitignore are tracked."
+  exit 1
+fi

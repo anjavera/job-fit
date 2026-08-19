@@ -1,5 +1,15 @@
 runs/
+
+# Profiles are personal data. This is the second of three independent
+# layers, and the only one that is on by default from a fresh clone:
+# profiles/.gitignore lives inside the directory it protects, and
+# .githooks/pre-commit does nothing until you set core.hooksPath.
+profiles/*
+!profiles/.gitignore
+!profiles/example.md
 __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
+*.egg-info/
