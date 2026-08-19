@@ -50,6 +50,35 @@ def test_lever_null_all_locations_does_not_raise():
     assert jobs[0].locations == ["Remote"]
 
 
+def test_lever_empty_all_locations_falls_back_to_the_single_location():
+    """`allLocations: []` is present but carries nothing.
+
+    The truthiness check has to cover this as well as `None`, or a posting
+    with an empty list would end up with no locations at all and be gated
+    as ineligible for a region it never named.
+    """
+    payload = [{
+        "id": "abc-4", "text": "Recruiter",
+        "categories": {"team": "Talent", "location": "Remote", "allLocations": []},
+        "hostedUrl": "https://jobs.lever.co/acme/abc-4",
+        "createdAt": 1767571200000,
+        "description": "<p>Hire people.</p>", "lists": [],
+    }]
+    assert Lever().fetch("acme", opener=_opener(payload))[0].locations == ["Remote"]
+
+
+def test_lever_all_locations_of_only_empty_strings_falls_back():
+    payload = [{
+        "id": "abc-5", "text": "Recruiter",
+        "categories": {"team": "Talent", "location": "Remote",
+                       "allLocations": ["Berlin", ""]},
+        "hostedUrl": "https://jobs.lever.co/acme/abc-5",
+        "createdAt": 1767571200000,
+        "description": "<p>Hire people.</p>", "lists": [],
+    }]
+    assert Lever().fetch("acme", opener=_opener(payload))[0].locations == ["Berlin"]
+
+
 def test_ashby_maps_a_posting():
     jobs = Ashby().fetch("acme", opener=_opener(json.loads((FIX / "ashby.json").read_text())))
     assert jobs[0].id == "j1"

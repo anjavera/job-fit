@@ -45,5 +45,13 @@ def test_eligible_falls_back_to_region_token_with_no_hints():
 
 
 def test_eligible_case_sensitivity_guards_against_future_lower():
-    assert _eligible(["Austin, TX"], ["US"]) is True
+    """Only the region token itself can decide these.
+
+    "Austin, Texas" and "Australia" name no hint, so both must be
+    ineligible -- but a future .lower() would match the bare token "US"
+    inside "austin" and "australia" and quietly admit them. Asserting
+    "Austin, TX" instead would prove nothing: the TX hint carries it.
+    """
+    assert _eligible(["Austin, Texas"], ["US"]) is False
     assert _eligible(["Australia"], ["US"]) is False
+    assert _eligible(["Jerusalem"], ["US"]) is False
