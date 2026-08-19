@@ -23,3 +23,7 @@ def test_none_returns_empty_string():
 
 def test_blank_lines_collapse():
     assert strip_html("<p>a</p><p></p><p>b</p>") == "a\nb"
+
+
+def test_escaped_tags_stay_literal_text():
+    assert strip_html("<p>&lt;b&gt;bold&lt;/b&gt;</p>") == "<b>bold</b>"
