@@ -1,5 +1,6 @@
 import pytest
-from jobfit.scoring import weighted, band, validate, ScoreError, RUBRIC_VERSION
+from jobfit.scoring import (weighted, raw_weighted, band, validate,
+                            ScoreError, RUBRIC_VERSION)
 
 DIMS = {"hard_requirements": 30, "skill_overlap": 55,
         "credential_gap": 25, "logistics": 85}
@@ -63,3 +64,39 @@ def test_scoring_60_or_above_may_omit_path():
     high = {"hard_requirements": 90, "skill_overlap": 90,
             "credential_gap": 90, "logistics": 90}
     validate(_doc(entry={"dimensions": high, "path": ""}))
+
+
+def test_sub_threshold_family_at_the_rounding_edge_still_needs_a_path():
+    """{60, 60, 60, 55} weights to exactly 59.5.
+
+    `round` returns 60 (banker's rounding, and round-half-up gives 60 too),
+    so comparing the rounded score would let a below-threshold family skip
+    the mandatory next step at the exact band edge that rule protects.
+    """
+    edge = {"hard_requirements": 60, "skill_overlap": 60,
+            "credential_gap": 60, "logistics": 55}
+    assert raw_weighted(edge) == 59.5
+    assert weighted(edge) == 60
+    with pytest.raises(ScoreError) as e:
+        validate(_doc(entry={"dimensions": edge, "path": ""}))
+    assert "Technical Specialist" in str(e.value)
+    assert "path" in str(e.value)
+
+
+def test_the_rounding_edge_family_is_accepted_when_it_has_a_path():
+    edge = {"hard_requirements": 60, "skill_overlap": 60,
+            "credential_gap": 60, "logistics": 55}
+    validate(_doc(entry={"dimensions": edge, "path": "a concrete step"}))
+
+
+def test_a_non_numeric_dimension_raises_score_error_naming_the_family():
+    with pytest.raises(ScoreError) as e:
+        validate(_doc(entry={"dimensions": {**DIMS, "skill_overlap": "high"}}))
+    assert "Technical Specialist" in str(e.value)
+    assert "skill_overlap" in str(e.value)
+
+
+def test_a_boolean_dimension_raises_score_error():
+    with pytest.raises(ScoreError) as e:
+        validate(_doc(entry={"dimensions": {**DIMS, "logistics": True}}))
+    assert "logistics" in str(e.value)
