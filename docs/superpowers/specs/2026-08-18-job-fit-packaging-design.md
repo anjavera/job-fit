@@ -162,6 +162,40 @@ exactly that. Both are caught by the model in the re-gate step, which is why tha
 step is mandatory rather than optional, and why gate output is named
 `survivors.json` rather than `matches.json`.
 
+**Second known limitation: ambiguous seniority tokens.** `lead` and `partner`
+are seniority markers in most titles and ordinary domain vocabulary in a few —
+"Lead Generation Specialist" and "Partner Enablement Associate" are junior roles
+that the title gate would close. Measured against the 439-title Anthropic board,
+41 titles matched only on those two tokens and *all 41 were genuinely senior*, so
+the tokens stay: loosening them would send 41 extra families to be scored and
+re-gated for no gain. The exposure is to other boards, particularly ones with a
+demand-generation function, and it is handled by disclosure rather than by
+loosening the gate — see *What was screened out* below. Positional heuristics
+were tested and rejected: gating `lead` only when trailing or before a comma
+correctly keeps "Lead, Frontier Red Team" but wrongly frees "Lead Data Scientist,
+Platform Product" and "Partnerships Lead Southern Europe".
+
+### What was screened out
+
+The gated set never reaches the model, so without disclosure a reader of the
+report alone cannot tell that most of the board was removed, let alone why. The
+report therefore ends with a short **What was screened out** footer: the total
+gated count, a count per firing reason, and a pointer to `gated.json` for the
+list. A footer, not a section — a handful of lines carrying reason counts, not a
+second copy of the board.
+
+This is what makes the two limitations above survivable rather than silent. An
+applicant whose board yields a "Lead Generation Specialist" sees
+`seniority-in-title` in the counts, opens `gated.json`, and pulls it back. The
+tool still never decides for them; it only has to admit what it did.
+
+A "miscellaneous" bucket for roles the gate is unsure about is deliberately not
+built. Every excluded role already carries the specific rule that fired, and a
+named reason is strictly more actionable than an unsure pile. Roles the mechanical
+pass lets through but the model rejects are likewise not miscellaneous: they carry
+a `regate` reason (`frontier-ML-depth`, `senior-IC-bar`, `language-requirement`)
+and render with it.
+
 ### The scoring contract
 
 `scores.json`:
