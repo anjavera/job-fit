@@ -53,3 +53,24 @@ def test_known_limitation_smallest_year_number_wins():
 def test_known_limitation_no_stated_years_passes_regardless_of_seniority():
     """A frontier research role stating no year count is not gated here."""
     assert evaluate("Research Engineer", "Train large models.", True).passed
+
+
+def test_parenthetical_seniority_token_gates():
+    """`_SENIORITY` must see the requisition's raw title.
+
+    `normalize_title` strips parentheticals to build the family key, so a
+    gate fed the key would never see the token in "Engineer (Senior)".
+    """
+    assert "seniority-in-title" in evaluate("Engineer (Senior)", "", True).reasons
+    assert "seniority-in-title" in evaluate("Analyst (Lead)", "", True).reasons
+
+
+def test_no_location_listed_is_distinct_from_region_ineligible():
+    r = evaluate("Engineer", "", False, has_location=False)
+    assert "no-location-listed" in r.reasons
+    assert "region-ineligible" not in r.reasons
+
+
+def test_region_ineligible_still_fires_when_a_location_is_listed():
+    r = evaluate("Engineer", "", False, has_location=True)
+    assert r.reasons == ["region-ineligible"]

@@ -1,5 +1,6 @@
 """jobfit fetch | gate | render"""
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -38,20 +39,39 @@ def _fetch(args) -> int:
 
 
 def _gate(args) -> int:
-    import csv
     rows = list(csv.DictReader(Path(args.csv).open(encoding="utf-8")))
     survivors, gated = [], []
     families: dict[str, list[dict]] = {}
     for row in rows:
         families.setdefault(normalize_title(row["title"]), []).append(row)
     for title, group in families.items():
-        first = group[0]
-        result = evaluate(title, first["description"],
-                          any(r["region_eligible"] == "yes" for r in group))
-        record = {"family": title, "department": first["department"],
-                  "reqs": len(group), "url": first["url"],
-                  "description": first["description"], "reasons": result.reasons}
-        (survivors if result.passed else gated).append(record)
+        # Every requisition is evaluated on its own terms. `normalize_title`
+        # strips parentheticals, so one family can hold genuinely different
+        # postings -- "Engineer (Backend)" and "Engineer (Frontend)". Gating
+        # the family on the first posting's description would delete the
+        # others from every output file at once, which is the exact failure
+        # this tool exists to prevent. A family survives if ANY requisition
+        # passes; a gated family reports the union of what fired.
+        passing, reasons = None, []
+        for row in group:
+            result = evaluate(
+                row["title"],                      # raw title, not the family key
+                row["description"],
+                row["region_eligible"] == "yes",
+                has_location=bool((row.get("locations") or "").strip()),
+            )
+            if result.passed:
+                passing = row
+                break
+            for reason in result.reasons:
+                if reason not in reasons:
+                    reasons.append(reason)
+        chosen = passing if passing is not None else group[0]
+        record = {"family": title, "department": chosen["department"],
+                  "reqs": len(group), "url": chosen["url"],
+                  "description": chosen["description"],
+                  "reasons": [] if passing is not None else reasons}
+        (survivors if passing is not None else gated).append(record)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "survivors.json").write_text(json.dumps(survivors, indent=1), encoding="utf-8")
@@ -83,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     f = sub.add_parser("fetch", help="pull a board")
-    f.add_argument("--provider", required=True, choices=list(ADAPTERS) + ["monster"])
+    f.add_argument("--provider", required=True, choices=list(ADAPTERS))
     f.add_argument("--slug", required=True)
     f.add_argument("--regions", default="US")
     f.add_argument("--out", default="runs")

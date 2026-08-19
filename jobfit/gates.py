@@ -37,12 +37,25 @@ def min_years(text: str) -> int | None:
     return min(found) if found else None
 
 
-def evaluate(title: str, description: str, region_eligible: bool) -> GateResult:
-    """Apply every mechanical rule, collecting the reasons that fired."""
+def evaluate(title: str, description: str, region_eligible: bool,
+             has_location: bool = True) -> GateResult:
+    """Apply every mechanical rule, collecting the reasons that fired.
+
+    `title` must be the requisition's own raw title, not a normalized family
+    key: `_SENIORITY` has to see tokens that live in parentheticals, as in
+    "Engineer (Senior)".
+
+    `has_location` separates "this posting lists somewhere you cannot work"
+    from "this posting lists nowhere at all". Both fail eligibility, but
+    calling the second one `region-ineligible` misdescribes what happened and
+    sends the reader looking for a location that was never there.
+    """
     reasons: list[str] = []
     if _SENIORITY.search(title):
         reasons.append("seniority-in-title")
-    if not region_eligible:
+    if not has_location:
+        reasons.append("no-location-listed")
+    elif not region_eligible:
         reasons.append("region-ineligible")
     if _CLEARANCE.search(description):
         reasons.append("clearance-required")
