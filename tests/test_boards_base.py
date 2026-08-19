@@ -31,3 +31,16 @@ def test_fetch_json_raises_board_error_after_exhausting_retries():
     with pytest.raises(BoardError) as e:
         fetch_json("http://x", retries=2, opener=opener)
     assert "http://x" in str(e.value)
+
+
+def test_fetch_json_raises_immediately_on_malformed_json():
+    calls = []
+
+    def opener(url, timeout):
+        calls.append(url)
+        return b"not json"
+
+    with pytest.raises(BoardError) as e:
+        fetch_json("http://x", opener=opener)
+    assert len(calls) == 1
+    assert "http://x" in str(e.value)
