@@ -6,22 +6,28 @@
 ## Context
 
 This began as a one-off: extract every open Anthropic requisition and rate how
-likely the candidate is to land each one. That run worked — 461 reqs pulled from
-Greenhouse, collapsed to 429 title families, 351 gated mechanically, 14 scored by
-judgment, rendered to a markdown report and a published artifact.
+likely a specific candidate is to land each one. That run worked — 461 reqs pulled
+from Greenhouse, collapsed to 429 title families, 351 gated mechanically, 14 scored
+by judgment, rendered to a markdown report and a published artifact.
 
-Two things about that run are worth keeping. The pipeline generalizes to any
-company on a hosted board, and the scoring method — mechanical gates first, then
-weighted judgment, with a required "path" for every near miss — produced output
-that was useful precisely because it refused to flatter.
-
-It also serves a second purpose. The report's own third recommendation was to
-build a public Claude Code portfolio, because daily fluency with subagents, hooks
-and MCP servers is currently invisible to anyone who hasn't watched the candidate work.
-This project is that artifact. That shapes the requirements: a stranger must be
-able to clone it, read the README, and get a result without asking questions.
+The pipeline generalizes to any company on a hosted board, and the scoring method
+proved useful precisely because it refused to flatter. Both are worth keeping.
 
 **Two audiences, one repo.** The tool is public. The data is private.
+
+## Principles
+
+These bind the implementation. They are not background.
+
+1. **Refuse to flatter.** The tool's value is an honest read, not an encouraging
+   one. A score that overstates someone's odds wastes their time on applications
+   that will not land, which is a worse outcome than a discouraging number.
+2. **Never talk anyone out of applying.** Bands inform; they do not filter. The
+   tool never silently drops a role — only the applicant chooses to hide one.
+3. **A score without a path is a defect.** Any role below the applying threshold
+   must carry a specific, concrete next step. "Gain more experience" is not one.
+4. **Say what is not covered.** Unsupported boards, unverifiable scoring quality,
+   and known gate limitations are documented, not implied away.
 
 ## Goals
 
@@ -34,9 +40,8 @@ able to clone it, read the README, and get a result without asking questions.
 
 - Resume rewriting, cover letters, or submitting applications
 - A hosted service, a web UI, or a database
-- Scoring without Claude Code (a standalone API-key CLI is a possible later
-  addition; the seam below makes it cheap, but it is not being built now)
 - Configurable rubric weights
+- Scraping boards that do not publish a public API
 
 ## Architecture
 
@@ -67,6 +72,7 @@ swapped later without touching anything else.
 | `jobfit/normalize.py` | HTML→text, `Job` records → CSV rows | nothing |
 | `jobfit/families.py` | Collapse requisitions into title families | nothing |
 | `jobfit/gates.py` | Mechanical screening rules → `GateResult(passed, reasons)` | nothing |
+| `jobfit/cache.py` | Content-hash score cache | nothing |
 | `jobfit/render/report.py` | scores + families → markdown | nothing |
 | `jobfit/render/artifact.py` | scores + families → self-contained HTML | nothing |
 | `jobfit/cli.py` | `jobfit fetch \| gate \| render` | all of the above |
@@ -95,6 +101,40 @@ the `strip_html` logic already proven in the Anthropic run (list items become
 
 Adding a provider means writing one adapter and one fixture. No other module
 changes.
+
+**Coverage ceiling, stated up front.** The adapter pattern expands coverage
+cheaply, but only across ATS-hosted boards that publish JSON. Aggregators
+(LinkedIn, Indeed) and bespoke career pages do not, and covering them would mean
+scraping — fragile, frequently against terms of service, and prone to handing
+someone a half-empty report they trust. `docs/boards.md` carries the compatibility
+table: provider, status, endpoint, known issues. A board that cannot be supported
+is marked **unsupported** rather than served by a scraper that breaks quietly.
+
+Two legitimate fallbacks are documented there: the Indeed MCP server, where a user
+has it available, and a user-supplied export. Nothing beyond those is guessed at.
+
+### Profile sources
+
+A resume alone is a poor input for exactly the candidates this tool is most useful
+to. The Anthropic run only produced anything worth reading because the profile was
+assembled from evidence the resume did not contain — a GitHub account, project
+directories, and running systems. A self-taught applicant handing over only a
+resume gets a profile that understates them, and then scores computed against it.
+
+So a profile is assembled from **explicitly listed sources**:
+
+- the resume (PDF or DOCX; PDF text extraction via `pypdf`)
+- a GitHub account — repo names, languages, descriptions, dates
+- local project directories
+- any files the user names, including their own Claude memory files or skills
+
+`SKILL.md` guides the assembly the way the Anthropic run did: each claimed skill
+names its evidence, nothing is inferred from adjacency, and gaps are recorded as
+plainly as strengths, because the gaps are what the paths address.
+
+**Every source is listed explicitly by the user. Nothing is auto-scanned.**
+Discovering and reading someone's memory directory without being pointed at it is
+a privacy violation even when the output never leaves their machine.
 
 ### Gates
 
@@ -159,6 +199,21 @@ degraded report:
 The first exists because a score without a path is the failure mode this whole
 tool was built to avoid.
 
+### Band filtering — the applicant's choice
+
+`scores.json` always contains every scored family. `--min-band` controls only what
+gets rendered:
+
+```
+jobfit render --min-band reach      # hide Long shot and below
+jobfit render --min-band none       # everything (default)
+```
+
+The default shows everything. An applicant who only wants to look at Reach and
+above can say so; the tool never makes that call for them. Because filtering is a
+render-time concern, changing your mind is a re-render, not a re-score — it costs
+nothing and touches no model.
+
 ### Repository layout
 
 ```
@@ -169,6 +224,8 @@ job-fit/
     example.md             tracked — a fictional profile
     .gitignore             ignores everything except example.md
   runs/                    gitignored entirely
+    .cache/                content-hash score cache
+  docs/boards.md           board compatibility table
   tests/
     fixtures/              recorded board responses
   .githooks/pre-commit     blocks profile/run data
@@ -177,7 +234,7 @@ job-fit/
 
 ### Privacy, by construction
 
-The repo is public; the profile contains a home address, phone number, and two
+The repo is public; a real profile contains a home address, phone number, and
 email addresses. Three layers, because remembering to scrub is not a layer:
 
 1. `profiles/.gitignore` — ignore-by-default, `!example.md` the sole exception
@@ -193,12 +250,17 @@ after a full `git log -p` review confirms no personal data ever landed in histor
 
 ### Honesty about what this is
 
-The README states near the top, and the CLI prints on first run: these scores are
-one language model's reading of a job description against a self-reported profile.
-They are not a hiring signal, they carry the model's biases, and they should not be
-used to talk anyone out of applying for something they want. This is prominent
-rather than a footer because a tool that outputs a confident number about a
-person's prospects will be believed more than it has earned.
+The README opens with a boxed callout, and the CLI prints on first run: these
+scores are one language model's reading of a job description against a
+self-reported profile. They are not a hiring signal, they carry the model's
+biases, and they should not be used to talk anyone out of applying for something
+they want.
+
+Prominence comes from placement and formatting — a callout at the top of the
+README, distinct styling in the artifact — in ordinary sentence case. Not
+all-caps: capitalized blocks read more slowly and pattern-match to legal
+boilerplate readers have trained themselves to skip, which costs the disclaimer
+the attention it exists to get.
 
 ## Error handling
 
@@ -210,6 +272,8 @@ person's prospects will be believed more than it has earned.
   family by name, never a raw traceback
 - Fetched req count not matching written CSV row count → hard failure; silent
   truncation is the easiest error to miss and the costliest to trust
+- Board returns an unexpected shape → fail with the provider name and a pointer to
+  `docs/boards.md`, and record it there as a known issue
 
 ## Testing
 
@@ -219,16 +283,25 @@ person's prospects will be believed more than it has earned.
 - Renderers — snapshot tests against a fixture `scores.json`
 - Invariant tests — a sub-60 family with an empty `path` must fail the build
 - CSV row-count assertion — tested against a deliberately truncated fixture
+- Cache — same description plus same `rubric_version` hits; either one changing misses
 
 Scoring *quality* is not unit-testable. The README says so rather than implying
 coverage that does not exist.
 
 ## Caching
 
-Raw board JSON caches by `{slug}-{date}.json` so re-runs and re-renders skip the
-fetch. Scores are **not** cached — every run re-scores. Invalidating on "did this
-requisition meaningfully change" is a subtle source of stale-but-plausible output,
-and the cost of re-scoring is tolerable until it demonstrably is not.
+Two caches, both local to the user, both in gitignored `runs/`:
+
+**Raw board JSON**, keyed `{slug}-{date}.json`, so re-runs and re-renders skip the
+fetch.
+
+**Scores**, keyed by a content hash of the job description text plus
+`rubric_version`. On an exact hash match the prior score is reused; any change to
+the description or a rubric bump misses and re-scores. This is exact-match reuse,
+not a heuristic about whether a requisition "meaningfully changed" — there is no
+staleness window and nothing plausible-but-wrong can survive a description edit.
+Re-running the same board a week later costs model time only for reqs that
+actually changed.
 
 ## Migration from the existing run
 
@@ -239,8 +312,11 @@ Greenhouse assumptions into the adapter and lifting the artifact's design tokens
 into a template. `C:\dev\anthropic-job-fit` stays as-is — a completed run, not a
 thing to migrate.
 
-## Open question, deferred deliberately
+## Roadmap
 
-Whether to add a standalone API-key CLI so non-Claude-Code users can score. The
-seam makes it cheap to add later. Building it now would mean key handling, cost
-estimation, rate limits and prompt versioning before the tool has a single user.
+A standalone CLI that scores via an Anthropic API key, for users without Claude
+Code, is **not currently supported**. The `scores.json` seam means it can be added
+without touching extraction or rendering. It is not being built now because it
+would mean key handling, cost estimation, rate limits and prompt versioning before
+the tool has a single user. Stated as a fact about the architecture, not a
+commitment to a date.
